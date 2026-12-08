@@ -27,6 +27,11 @@ async function reset() {
 }
 
 async function main() {
+  // Au déploiement (SEED_DEMO=true), on ne recharge la démo que si la base est vide.
+  if (process.argv.includes("--if-empty") && (await db.user.count()) > 0) {
+    console.log("Base déjà initialisée : données de démonstration conservées.");
+    return;
+  }
   await reset();
   const passwordHash = await bcrypt.hash(DEMO_PASSWORD, 12);
 
