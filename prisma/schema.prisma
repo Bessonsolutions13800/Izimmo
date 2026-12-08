@@ -1,0 +1,864 @@
+// IZIMMO — modèle de données (lot 1 : socle, vendeur, assistant, agenda)
+// Les modules PRO, Partners, Studio, Diffusion et Ads arrivent dans les lots suivants
+// (voir DATA_MODEL.md). Les noms suivent la section 30 du cahier des charges.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  extensions = [vector, pg_trgm, btree_gist, unaccent]
+}
+
+// ───────────────────────────── Utilisateurs & organisations ─────────────────────────────
+
+enum RoleKey {
+  SELLER
+  BUYER
+  AGENT
+  AGENCY_ADMIN
+  OWNER_UNDER_MANDATE
+  PARTNER
+  RETAILER
+  ADMIN
+  SALES
+  SUPPORT
+}
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  passwordHash  String
+  firstName     String
+  lastName      String
+  phone         String?
+  emailVerified DateTime?
+  mfaEnabled    Boolean   @default(false)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  deletedAt     DateTime?
+
+  roles          UserRole[]
+  sessions       Session[]
+  memberships    OrganizationMember[]
+  sellerProfile  SellerProfile?
+  buyerProfile   BuyerProfile?
+  properties     Property[]           @relation("PropertyOwner")
+  buyerProjects  BuyerProject[]
+  favorites      Favorite[]
+  offers         PurchaseOffer[]
+  conversations  Conversation[]       @relation("ConversationBuyer")
+  subscriptions  Subscription[]
+  notifications  Notification[]
+  consents       ConsentRecord[]
+  auditLogs      AuditLog[]
+  visitsAsBuyer  Visit[]              @relation("VisitBuyer")
+}
+
+model UserRole {
+  id             String   @id @default(cuid())
+  userId         String
+  role           RoleKey
+  organizationId String?
+  createdAt      DateTime @default(now())
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organization Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, role, organizationId])
+  @@index([role])
+}
+
+model Session {
+  id          String   @id @default(cuid())
+  userId      String
+  tokenHash   String   @unique
+  activeRole  RoleKey
+  userAgent   String?
+  ipHash      String?
+  expiresAt   DateTime
+  createdAt   DateTime @default(now())
+  lastSeenAt  DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+enum OrganizationKind {
+  AGENCY
+  NETWORK
+  PARTNER
+  RETAILER
+  IZIMMO
+}
+
+model Organization {
+  id        String           @id @default(cuid())
+  kind      OrganizationKind
+  name      String
+  siret     String?          @unique
+  verified  Boolean          @default(false)
+  createdAt DateTime         @default(now())
+
+  members OrganizationMember[]
+  roles   UserRole[]
+}
+
+model OrganizationMember {
+  id             String   @id @default(cuid())
+  organizationId String
+  userId         String
+  title          String?
+  createdAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, userId])
+}
+
+model SellerProfile {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  city      String?
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model BuyerProfile {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// ───────────────────────────── Immobilier ─────────────────────────────
+
+enum PropertyType {
+  HOUSE
+  APARTMENT
+  LAND
+  LOFT
+  VILLA
+  OTHER
+}
+
+enum PropertyCondition {
+  NEW
+  EXCELLENT
+  GOOD
+  TO_REFRESH
+  TO_RENOVATE
+}
+
+enum EnergyClass {
+  A
+  B
+  C
+  D
+  E
+  F
+  G
+  NC
+}
+
+enum PropertyStatus {
+  DRAFT
+  READY
+  PUBLISHED
+  UNDER_OFFER
+  SOLD
+  WITHDRAWN
+}
+
+model Property {
+  id                 String             @id @default(cuid())
+  ownerId            String
+  organizationId     String?
+  status             PropertyStatus     @default(DRAFT)
+  wizardStep         Int                @default(1)
+  type               PropertyType       @default(HOUSE)
+  livingArea         Float?
+  landArea           Float?
+  rooms              Int?
+  bedrooms           Int?
+  bathrooms          Int?
+  yearBuilt          Int?
+  condition          PropertyCondition?
+  heating            String?
+  energyClass        EnergyClass?
+  ghgClass           EnergyClass?
+  energyCostMin      Int?
+  energyCostMax      Int?
+  monthlyCharges     Int?
+  propertyTax        Int?
+  equipment          String[]           @default([])
+  parking            String?
+  hasGarage          Boolean            @default(false)
+  hasFiber           Boolean?
+  hasPool            Boolean            @default(false)
+  hasGarden          Boolean            @default(false)
+  orientation        String?
+  worksDone          String?
+  worksNeeded        String?
+  isCondo            Boolean            @default(false)
+  condoLots          Int?
+  condoProceedings   Boolean?
+  askingPrice        Int?
+  regulatoryNotes    String?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  owner           User                     @relation("PropertyOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  address         PropertyAddress?
+  media           PropertyMedia[]
+  documents       PropertyDocument[]
+  listing         PropertyListing?
+  transformations PropertyTransformation[]
+  matches         PropertyMatch[]
+  favorites       Favorite[]
+  offers          PurchaseOffer[]
+  valuation       PropertyValuation[]
+  assistant       RealEstateAssistant?
+  knowledgeBase   KnowledgeBase?
+  availabilities  Availability[]
+  visits          Visit[]
+  conversations   Conversation[]
+  transaction     Transaction?
+
+  @@index([ownerId])
+  @@index([status])
+}
+
+model PropertyAddress {
+  id         String  @id @default(cuid())
+  propertyId String  @unique
+  street     String?
+  postalCode String
+  city       String
+  inseeCode  String?
+  latitude   Float?
+  longitude  Float?
+  // L'adresse exacte reste privée : seule la ville/le quartier est publiée.
+  publicArea String?
+
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+
+  @@index([postalCode])
+  @@index([city])
+}
+
+enum MediaKind {
+  PHOTO
+  VIDEO
+  PLAN
+}
+
+model PropertyMedia {
+  id          String    @id @default(cuid())
+  propertyId  String
+  kind        MediaKind @default(PHOTO)
+  url         String
+  alt         String?
+  position    Int       @default(0)
+  // Les images générées ou retouchées par IA doivent toujours être signalées.
+  isGenerated Boolean   @default(false)
+  originalId  String?
+  createdAt   DateTime  @default(now())
+
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+
+  @@index([propertyId, position])
+}
+
+model PropertyDocument {
+  id         String   @id @default(cuid())
+  propertyId String
+  kind       String
+  name       String
+  storageKey String?
+  isPrivate  Boolean  @default(true)
+  createdAt  DateTime @default(now())
+
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+}
+
+model PropertyValuation {
+  id               String   @id @default(cuid())
+  propertyId       String
+  low              Int
+  median           Int
+  high             Int
+  pricePerSqm      Int
+  comparablesCount Int
+  confidence       String
+  dataSource       String
+  dataDate         DateTime
+  comparables      Json
+  createdAt        DateTime @default(now())
+
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+}
+
+/// Mutations foncières de référence (DVF ou jeu de démonstration identifié comme tel).
+model DvfTransaction {
+  id          String   @id @default(cuid())
+  source      String
+  mutationAt  DateTime
+  price       Int
+  livingArea  Float
+  rooms       Int?
+  type        PropertyType
+  postalCode  String
+  city        String
+  latitude    Float?
+  longitude   Float?
+
+  @@index([postalCode, type])
+}
+
+enum ListingStatus {
+  DRAFT
+  PENDING_VALIDATION
+  PUBLISHED
+  PAUSED
+  SOLD
+  WITHDRAWN
+}
+
+model PropertyListing {
+  id           String        @id @default(cuid())
+  propertyId   String        @unique
+  slug         String        @unique
+  status       ListingStatus @default(DRAFT)
+  title        String
+  description  String
+  highlights   String[]      @default([])
+  isPro        Boolean       @default(false)
+  validatedAt  DateTime?
+  publishedAt  DateTime?
+  views        Int           @default(0)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+
+  @@index([status])
+}
+
+model PropertyTransformation {
+  id          String   @id @default(cuid())
+  propertyId  String
+  kind        String
+  label       String
+  description String
+  budgetMin   Int
+  budgetMax   Int
+  addsBedroom Boolean  @default(false)
+  addsArea    Float    @default(0)
+  constraints String?
+  createdAt   DateTime @default(now())
+
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+}
+
+model BuyerProject {
+  id               String   @id @default(cuid())
+  userId           String
+  name             String   @default("Mon projet")
+  budgetMax        Int?
+  budgetTotal      Int?
+  worksBudget      Int?
+  cities           String[] @default([])
+  postalCodes      String[] @default([])
+  types            PropertyType[]
+  minArea          Float?
+  minBedrooms      Int?
+  mustHave         String[] @default([])
+  niceToHave       String[] @default([])
+  acceptsWorks     Boolean  @default(false)
+  financingStatus  String?
+  timeline         String?
+  needsToSell      Boolean?
+  active           Boolean  @default(true)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  user    User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  matches PropertyMatch[]
+
+  @@index([userId])
+}
+
+model PropertyMatch {
+  id               String   @id @default(cuid())
+  propertyId       String
+  buyerProjectId   String
+  scoreCurrent     Int
+  scorePotential   Int
+  explanation      Json
+  computedAt       DateTime @default(now())
+
+  property     Property     @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  buyerProject BuyerProject @relation(fields: [buyerProjectId], references: [id], onDelete: Cascade)
+
+  @@unique([propertyId, buyerProjectId])
+  @@index([buyerProjectId, scorePotential])
+}
+
+model Favorite {
+  id         String   @id @default(cuid())
+  userId     String
+  propertyId String
+  createdAt  DateTime @default(now())
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, propertyId])
+}
+
+enum OfferStatus {
+  SUBMITTED
+  SEEN
+  COUNTERED
+  ACCEPTED_BY_SELLER
+  DECLINED
+  WITHDRAWN
+}
+
+model PurchaseOffer {
+  id            String      @id @default(cuid())
+  propertyId    String
+  buyerId       String
+  amount        Int
+  financing     String
+  conditions    String?
+  validUntil    DateTime?
+  status        OfferStatus @default(SUBMITTED)
+  counterAmount Int?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  buyer    User     @relation(fields: [buyerId], references: [id], onDelete: Cascade)
+
+  @@index([propertyId])
+}
+
+model Transaction {
+  id         String   @id @default(cuid())
+  propertyId String   @unique
+  createdAt  DateTime @default(now())
+
+  property   Property               @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  milestones TransactionMilestone[]
+}
+
+model TransactionMilestone {
+  id            String    @id @default(cuid())
+  transactionId String
+  key           String
+  label         String
+  position      Int
+  doneAt        DateTime?
+  dueAt         DateTime?
+
+  transaction Transaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+
+  @@unique([transactionId, key])
+}
+
+// ───────────────────────────── Assistant & connaissances ─────────────────────────────
+
+enum AutonomyLevel {
+  ANSWER_ONLY
+  ANSWER_AND_QUALIFY
+  ANSWER_QUALIFY_BOOK
+}
+
+model RealEstateAssistant {
+  id                 String        @id @default(cuid())
+  propertyId         String        @unique
+  firstName          String        @default("Camille")
+  avatar             String        @default("sage")
+  tone               String        @default("chaleureux")
+  welcomeMessage     String        @default("Bonjour, je suis l'assistant numérique de ce bien. Je peux répondre à vos questions et organiser une visite.")
+  instructions       String?
+  confidentialTopics String[]      @default([])
+  humanHandoffTopics String[]      @default(["négociation", "offre", "juridique"])
+  autonomy           AutonomyLevel @default(ANSWER_QUALIFY_BOOK)
+  autoConfirmVisits  Boolean       @default(false)
+  requireQualificationBeforeVisit Boolean @default(true)
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+}
+
+enum KnowledgeScope {
+  IZIMMO_GENERAL
+  REAL_ESTATE
+  SELLER
+  PROPERTY
+  FAQ
+  AGENCY
+  PARTNER
+}
+
+model KnowledgeBase {
+  id         String   @id @default(cuid())
+  propertyId String?  @unique
+  scope      KnowledgeScope
+  name       String
+  createdAt  DateTime @default(now())
+
+  property Property?        @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  entries  KnowledgeEntry[]
+  pending  PendingQuestion[]
+}
+
+enum KnowledgeStatus {
+  DRAFT
+  VALIDATED
+  EXPIRED
+  ARCHIVED
+}
+
+model KnowledgeEntry {
+  id              String          @id @default(cuid())
+  knowledgeBaseId String
+  question        String
+  answer          String
+  keywords        String[]        @default([])
+  status          KnowledgeStatus @default(VALIDATED)
+  source          String          @default("seller")
+  isPublic        Boolean         @default(true)
+  version         Int             @default(1)
+  validatedAt     DateTime?
+  validatedById   String?
+  expiresAt       DateTime?
+  // Champs du bien dont dépend la réponse : leur modification invalide l'entrée et le cache.
+  dependsOn       String[]        @default([])
+  embedding       Unsupported("vector(256)")?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  knowledgeBase KnowledgeBase      @relation(fields: [knowledgeBaseId], references: [id], onDelete: Cascade)
+  versions      KnowledgeVersion[]
+
+  @@index([knowledgeBaseId, status])
+}
+
+model KnowledgeVersion {
+  id        String   @id @default(cuid())
+  entryId   String
+  version   Int
+  answer    String
+  createdAt DateTime @default(now())
+
+  entry KnowledgeEntry @relation(fields: [entryId], references: [id], onDelete: Cascade)
+}
+
+enum PendingStatus {
+  OPEN
+  ANSWERED
+  DISMISSED
+}
+
+model PendingQuestion {
+  id              String        @id @default(cuid())
+  knowledgeBaseId String
+  conversationId  String?
+  question        String
+  status          PendingStatus @default(OPEN)
+  answer          String?
+  createdAt       DateTime      @default(now())
+  answeredAt      DateTime?
+
+  knowledgeBase KnowledgeBase @relation(fields: [knowledgeBaseId], references: [id], onDelete: Cascade)
+
+  @@index([knowledgeBaseId, status])
+}
+
+model ResponseTemplate {
+  id        String   @id @default(cuid())
+  intent    String   @unique
+  template  String
+  variables String[] @default([])
+  dependsOn String[] @default([])
+  updatedAt DateTime @updatedAt
+}
+
+model SemanticCache {
+  id           String    @id @default(cuid())
+  propertyId   String
+  normalized   String
+  answer       String
+  source       String
+  dependsOn    String[]  @default([])
+  hits         Int       @default(0)
+  invalidatedAt DateTime?
+  createdAt    DateTime  @default(now())
+
+  @@unique([propertyId, normalized])
+}
+
+model Conversation {
+  id         String   @id @default(cuid())
+  propertyId String
+  buyerId    String?
+  visitorKey String
+  channel    String   @default("public_listing")
+  // État de la machine de qualification (étape courante, réponses collectées).
+  workflow   Json     @default("{}")
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  property Property  @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  buyer    User?     @relation("ConversationBuyer", fields: [buyerId], references: [id], onDelete: SetNull)
+  messages Message[]
+  qualification BuyerQualification?
+
+  @@index([propertyId])
+  @@unique([propertyId, visitorKey])
+}
+
+model Message {
+  id             String   @id @default(cuid())
+  conversationId String
+  author         String
+  body           String
+  routeStage     String?
+  intent         String?
+  usedLlm        Boolean  @default(false)
+  createdAt      DateTime @default(now())
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
+}
+
+model BuyerQualification {
+  id              String   @id @default(cuid())
+  conversationId  String   @unique
+  displayName     String?
+  email           String?
+  phone           String?
+  budget          Int?
+  financingStatus String?
+  timeline        String?
+  needsToSell     Boolean?
+  bedroomsWanted  Int?
+  mustHave        String[] @default([])
+  worksAccepted   Boolean?
+  // Chaque information est déclarative tant qu'aucun justificatif n'a été vérifié.
+  verifiedFields  String[] @default([])
+  score           Int      @default(0)
+  updatedAt       DateTime @updatedAt
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+}
+
+model AIRequestLog {
+  id             String   @id @default(cuid())
+  propertyId     String?
+  conversationId String?
+  stage          String
+  intent         String?
+  usedLlm        Boolean  @default(false)
+  provider       String?
+  model          String?
+  tokensIn       Int      @default(0)
+  tokensOut      Int      @default(0)
+  costMicroEur   Int      @default(0)
+  latencyMs      Int      @default(0)
+  createdAt      DateTime @default(now())
+
+  @@index([propertyId, createdAt])
+  @@index([stage])
+}
+
+model AIUsageQuota {
+  id          String   @id @default(cuid())
+  planKey     String
+  feature     String
+  monthlyMax  Int
+
+  @@unique([planKey, feature])
+}
+
+// ───────────────────────────── Agenda & visites ─────────────────────────────
+
+model Availability {
+  id            String    @id @default(cuid())
+  propertyId    String
+  // Récurrent : weekday 0-6 + heures ; ponctuel : date précise.
+  weekday       Int?
+  date          DateTime? @db.Date
+  startMinute   Int
+  endMinute     Int
+  slotMinutes   Int       @default(45)
+  bufferMinutes Int       @default(15)
+  isBlocked     Boolean   @default(false)
+  createdAt     DateTime  @default(now())
+
+  property Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+
+  @@index([propertyId])
+}
+
+enum VisitStatus {
+  REQUESTED
+  CONFIRMED
+  CANCELLED
+  DONE
+  NO_SHOW
+}
+
+model Visit {
+  id             String      @id @default(cuid())
+  propertyId     String
+  buyerId        String?
+  conversationId String?
+  buyerName      String
+  buyerEmail     String
+  buyerPhone     String?
+  startsAt       DateTime
+  endsAt         DateTime
+  status         VisitStatus @default(REQUESTED)
+  notes          String?
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  property    Property          @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  buyer       User?             @relation("VisitBuyer", fields: [buyerId], references: [id], onDelete: SetNull)
+  preparation VisitPreparation?
+  feedback    VisitFeedback?
+
+  @@index([propertyId, startsAt])
+}
+
+model VisitPreparation {
+  id        String   @id @default(cuid())
+  visitId   String   @unique
+  content   Json
+  generator String   @default("template")
+  createdAt DateTime @default(now())
+
+  visit Visit @relation(fields: [visitId], references: [id], onDelete: Cascade)
+}
+
+model VisitFeedback {
+  id            String   @id @default(cuid())
+  visitId       String   @unique
+  interest      Int
+  positives     String?
+  negatives     String?
+  worksPlanned  String?
+  offerIntent   String?
+  needsFinancing Boolean?
+  needsServices String[] @default([])
+  createdAt     DateTime @default(now())
+
+  visit Visit @relation(fields: [visitId], references: [id], onDelete: Cascade)
+}
+
+// ───────────────────────────── Abonnements & système ─────────────────────────────
+
+model SubscriptionPlan {
+  id             String  @id @default(cuid())
+  key            String  @unique
+  name           String
+  audience       String
+  priceCents     Int
+  taxMode        String
+  interval       String  @default("month")
+  includedProperties Int @default(1)
+  aiSimulationsPerMonth Int @default(10)
+  active         Boolean @default(true)
+
+  subscriptions Subscription[]
+}
+
+enum SubscriptionStatus {
+  TRIALING
+  ACTIVE
+  PAST_DUE
+  CANCELLED
+}
+
+model Subscription {
+  id                 String             @id @default(cuid())
+  userId             String
+  planId             String
+  status             SubscriptionStatus @default(ACTIVE)
+  provider           String             @default("demo")
+  providerRef        String?            @unique
+  currentPeriodEnd   DateTime
+  cancelAtPeriodEnd  Boolean            @default(false)
+  createdAt          DateTime           @default(now())
+
+  user User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan SubscriptionPlan @relation(fields: [planId], references: [id])
+
+  @@index([userId])
+}
+
+model FeatureFlag {
+  key         String   @id
+  enabled     Boolean  @default(false)
+  description String
+  updatedAt   DateTime @updatedAt
+}
+
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String
+  kind      String
+  title     String
+  body      String
+  href      String?
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt])
+}
+
+model ConsentRecord {
+  id        String    @id @default(cuid())
+  userId    String
+  purpose   String
+  granted   Boolean
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  action    String
+  entity    String
+  entityId  String?
+  meta      Json?
+  createdAt DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([entity, entityId])
+}
+
+model RateLimitBucket {
+  key       String   @id
+  count     Int
+  resetAt   DateTime
+}

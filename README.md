@@ -1,36 +1,45 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# IZIMMO
 
-## Getting Started
+**Vendez mieux. Achetez autrement.** Plateforme immobilière intelligente pour le marché français : chaque vendeur dispose de son propre assistant immobilier numérique (9 € TTC/mois), les acheteurs recherchent gratuitement les biens selon leur état actuel ou leur potentiel de transformation.
 
-First, run the development server:
+Ce dépôt contient le **lot 1** de la feuille de route : socle technique, site vitrine immersif, espace vendeur complet, assistant à routage déterministe, matching, agenda et visites, espace acheteur et pilotage administrateur. Voir [docs/ROADMAP.md](docs/ROADMAP.md).
+
+## Démarrage
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+pnpm install                      # génère aussi le client Prisma
+cp .env.example .env              # puis renseigner DATABASE_URL
+pnpm db:migrate                   # applique les migrations (extensions comprises)
+pnpm db:seed                      # données et comptes de démonstration
+pnpm dev                          # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+PostgreSQL 16 avec les extensions `vector` (pgvector), `pg_trgm`, `btree_gist` et `unaccent` est requis.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Comptes de démonstration
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Mot de passe commun : `Demo-izimmo-2026`
 
-## Learn More
+| Rôle | E-mail |
+|---|---|
+| Vendeuse (et acheteuse) | vendeur@demo.izimmo.fr |
+| Second vendeur | vendeur2@demo.izimmo.fr |
+| Acheteuse | acheteur@demo.izimmo.fr |
+| Agent immobilier | agent@demo.izimmo.fr |
+| Administrateur | admin@demo.izimmo.fr |
 
-To learn more about Next.js, take a look at the following resources:
+Toutes les personnes, biens et transactions de démonstration sont fictifs. Les comparables d'estimation de démonstration sont synthétiques et identifiés comme tels ; `pnpm dvf:import` charge les vraies données DVF.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Commandes
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+| Commande | Rôle |
+|---|---|
+| `pnpm typecheck` / `pnpm lint` | TypeScript strict, ESLint |
+| `pnpm test` | Tests unitaires (routeur, qualification, créneaux, matching, estimation) |
+| `pnpm test:integration` | Tests sur base réelle (double réservation simultanée, invalidation, objectif 90 % sans LLM) |
+| `pnpm test:e2e` | Parcours Playwright (public, assistant, vendeur, permissions, responsive) |
+| `pnpm dvf:import fichier.csv` | Import des Demandes de valeurs foncières |
 
-## Deploy on Vercel
+## Documentation
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+[Architecture](docs/ARCHITECTURE.md) · [Modèle de données](docs/DATA_MODEL.md) · [Routage IA](docs/AI_ROUTING.md) · [Base de connaissances](docs/KNOWLEDGE_BASE.md) · [Matching](docs/MATCHING_ENGINE.md) · [Sécurité](docs/SECURITY.md) · [Conformité](docs/COMPLIANCE.md) · [Modèle économique](docs/BUSINESS_MODEL.md) · [Intégrations](docs/INTEGRATIONS.md) · [Multidiffusion](docs/MULTIDIFFUSION.md) · [Publicité](docs/ADVERTISING.md) · [Tests](docs/TESTING.md) · [Déploiement](docs/DEPLOYMENT.md) · [Feuille de route](docs/ROADMAP.md) · [Journal des modifications](CHANGELOG.md)

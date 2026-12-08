@@ -1,26 +1,85 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/* ───────── Design system IZIMMO ───────── */
+@theme {
+  --color-foret: #1e3b2f;
+  --color-foret-2: #2c5242;
+  --color-sauge: #93a88f;
+  --color-sauge-2: #c9d4c5;
+  --color-casse: #f2f3ee;
+  --color-papier: #fbfbf8;
+  --color-mineral: #d8cfc0;
+  --color-mineral-2: #ebe6dc;
+  --color-anthracite: #2a2d2b;
+  --color-ardoise: #5d625e;
+  --color-erreur: #a8392f;
+  --color-alerte: #a7741f;
+
+  --font-display: "Bricolage Grotesque Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Figtree Variable", ui-sans-serif, system-ui, sans-serif;
+
+  --radius-photo: 3px;
+  --radius-panel: 14px;
+  --ease-archi: cubic-bezier(0.65, 0, 0.2, 1);
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+@layer base {
+  html { color-scheme: light; -webkit-text-size-adjust: 100%; }
+  body { background: var(--color-casse); color: var(--color-anthracite); font-family: var(--font-sans); font-size: 1rem; line-height: 1.6; -webkit-font-smoothing: antialiased; }
+  h1, h2, h3, h4 { font-family: var(--font-display); line-height: 1.05; letter-spacing: -0.02em; color: var(--color-foret); font-weight: 600; text-wrap: balance; }
+  p { text-wrap: pretty; }
+  :focus-visible { outline: 2px solid var(--color-foret); outline-offset: 3px; border-radius: 4px; }
+  ::selection { background: var(--color-sauge-2); }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; } }
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
+@layer components {
+  .display-xl { font-size: clamp(3rem, 8vw, 7.5rem); line-height: 0.92; letter-spacing: -0.045em; font-weight: 650; }
+  .display-l { font-size: clamp(2.2rem, 5vw, 4.25rem); line-height: 0.98; letter-spacing: -0.035em; }
+  .display-m { font-size: clamp(1.6rem, 3vw, 2.4rem); }
+  .lead { font-size: clamp(1.05rem, 1.6vw, 1.3rem); line-height: 1.55; color: var(--color-ardoise); max-width: 60ch; }
+  .wrap { width: min(1240px, 100% - 2.5rem); margin-inline: auto; }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 2.9rem; padding: 0 1.35rem; border-radius: 999px; font-weight: 600; font-size: .95rem; transition: background-color .2s, color .2s, box-shadow .2s, transform .2s var(--ease-archi); cursor: pointer; white-space: nowrap; }
+  .btn:active { transform: scale(.98); }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+  .btn-primary { background: var(--color-foret); color: var(--color-papier); }
+  .btn-primary:hover { background: var(--color-foret-2); }
+  .btn-light { background: var(--color-papier); color: var(--color-foret); }
+  .btn-light:hover { background: var(--color-mineral-2); }
+  .btn-ghost { box-shadow: inset 0 0 0 1.5px currentColor; color: var(--color-foret); }
+  .btn-ghost:hover { background: color-mix(in oklab, var(--color-foret) 8%, transparent); }
+  .btn-danger { background: var(--color-erreur); color: white; }
+  .btn-sm { min-height: 2.25rem; padding: 0 1rem; font-size: .875rem; }
+
+  .panel { background: var(--color-papier); border-radius: var(--radius-panel); border: 1px solid color-mix(in oklab, var(--color-mineral) 70%, transparent); }
+  .panel-quiet { background: var(--color-mineral-2); border-radius: var(--radius-panel); }
+
+  .field { display: grid; gap: .35rem; }
+  .field > span { font-size: .875rem; font-weight: 600; color: var(--color-anthracite); }
+  .field small { color: var(--color-ardoise); font-size: .8rem; }
+  .input { width: 100%; min-height: 2.85rem; padding: .55rem .85rem; border-radius: 10px; background: white; border: 1.5px solid var(--color-mineral); font: inherit; color: inherit; transition: border-color .15s, box-shadow .15s; }
+  .input:focus { outline: none; border-color: var(--color-foret); box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-sauge) 35%, transparent); }
+  .input[aria-invalid="true"] { border-color: var(--color-erreur); }
+  textarea.input { min-height: 7rem; resize: vertical; }
+
+  .chip { display: inline-flex; align-items: center; gap: .35rem; padding: .25rem .7rem; border-radius: 999px; font-size: .8rem; font-weight: 600; background: var(--color-sauge-2); color: var(--color-foret); }
+  .chip-mineral { background: var(--color-mineral-2); color: var(--color-anthracite); }
+  .chip-alerte { background: #f3e5c8; color: #6b4a10; }
+  .chip-erreur { background: #f2d6d2; color: var(--color-erreur); }
+
+  .table { width: 100%; border-collapse: collapse; font-size: .925rem; }
+  .table th { text-align: left; font-weight: 600; color: var(--color-ardoise); padding: .6rem .75rem; border-bottom: 1.5px solid var(--color-mineral); }
+  .table td { padding: .7rem .75rem; border-bottom: 1px solid var(--color-mineral-2); vertical-align: top; }
+
+  .notice { padding: .85rem 1rem; border-radius: 10px; background: var(--color-mineral-2); font-size: .9rem; color: var(--color-anthracite); }
+  .notice-error { background: #f6e1dd; color: var(--color-erreur); }
+  .notice-ok { background: var(--color-sauge-2); color: var(--color-foret); }
+
+  .skeleton { background: linear-gradient(90deg, var(--color-mineral-2), var(--color-papier), var(--color-mineral-2)); background-size: 200% 100%; animation: shimmer 1.4s infinite linear; border-radius: 8px; }
+  @keyframes shimmer { to { background-position: -200% 0; } }
+
+  .energy { display: inline-grid; place-items: center; width: 2rem; height: 2rem; border-radius: 6px; font-weight: 700; color: white; font-family: var(--font-display); }
+  .energy-A { background: #2e7d4f; } .energy-B { background: #4f9a4b; } .energy-C { background: #a5bf3f; color: #1d2a12; }
+  .energy-D { background: #f1d33c; color: #3a3110; } .energy-E { background: #efa53a; color: #3a2508; } .energy-F { background: #e36b2c; } .energy-G { background: #c9342b; } .energy-NC { background: var(--color-ardoise); }
 }
